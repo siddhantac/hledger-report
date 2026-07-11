@@ -1,4 +1,5 @@
 @common.args
+--yearly
 --depth=0
 --invert
 ^(revenue|income)

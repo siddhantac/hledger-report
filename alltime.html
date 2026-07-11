@@ -1,0 +1,30 @@
+<html>
+  <head>
+    <title>Finance Charts — All Time</title>
+    <meta charset="utf-8">
+    <script src="https://cdn.jsdelivr.net/npm/vega@5.21.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-lite@5.2.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.20.2"></script>
+    <style>
+      nav { margin-bottom: 1em; font-family: sans-serif; }
+      nav a { margin-right: 0.5em; }
+      .chart { width: 100%; margin-bottom: 2em; }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <a href="thisyear.html">This Year</a> |
+      <a href="lastmonth.html">Last Month</a> |
+      <strong>All Time</strong>
+    </nav>
+    <div class="chart" id="vis0"></div>
+    <div class="chart" id="vis1"></div>
+    <div class="chart" id="vis2"></div>
+
+    <script type="text/javascript">
+      vegaEmbed('#vis0', "charts/alltime/incomevsexpenses.json");
+      vegaEmbed('#vis1', "charts/alltime/expensecategories.json");
+      vegaEmbed('#vis2', "charts/alltime/networth.json");
+    </script>
+  </body>
+</html>

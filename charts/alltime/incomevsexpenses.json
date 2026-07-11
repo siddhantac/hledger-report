@@ -1,9 +1,9 @@
 {
   "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-  "title": "Income vs Expenses",
+  "title": "Income vs Expenses — All Time",
   "width": "container",
   "height": 400,
-  "data": { "url": "charts/incomevsexpenses.csv" },
+  "data": { "url": "charts/alltime/incomevsexpenses.csv" },
   "mark": "bar",
   "encoding": {
     "x": { "field": "period", "type": "ordinal", "title": null },

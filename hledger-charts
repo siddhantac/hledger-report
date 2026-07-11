@@ -6,28 +6,33 @@ chartsdir=./charts
 tmpdir=$(mktemp -d)
 trap 'rm -rf "$tmpdir"' EXIT
 
-mkdir -p "$chartsdir"
+for slicedir in "$datasetsdir"/*/; do
+    slice=$(basename "$slicedir")
+    mkdir -p "$chartsdir/$slice" "$tmpdir/$slice"
 
-for argsfile in "$datasetsdir"/*.args; do
-    name=$(basename "$argsfile" .args)
-    hledger balance --output-format=csv --layout=tidy @"$argsfile" > "$tmpdir/$name.csv"
+    for argsfile in "$slicedir"*.args; do
+        name=$(basename "$argsfile" .args)
+        [ "$name" = "common" ] && continue
+        hledger balance --output-format=csv --layout=tidy @"$argsfile" > "$tmpdir/$slice/$name.csv"
+    done
+
+    for reportfile in "$chartsdir/$slice"/*.report; do
+        [ -e "$reportfile" ] || continue
+        name=$(basename "$reportfile" .report)
+        outfile="$chartsdir/$slice/$name.csv"
+        : > "$outfile"
+        i=0
+        while IFS=';' read -r dataset label; do
+            [ -z "$dataset" ] && continue
+            i=$((i + 1))
+            csv="$tmpdir/$slice/$dataset.csv"
+            if [ "$i" -eq 1 ]; then
+                cat "$csv"
+            else
+                tail -n +2 "$csv"
+            fi | sed -e "s/^\"...\"/\"$label\"/" >> "$outfile"
+        done < "$reportfile"
+    done
 done
 
-for reportfile in "$chartsdir"/*.report; do
-    name=$(basename "$reportfile" .report)
-    outfile="$chartsdir/$name.csv"
-    : > "$outfile"
-    i=0
-    while IFS=';' read -r dataset label; do
-        [ -z "$dataset" ] && continue
-        i=$((i + 1))
-        csv="$tmpdir/$dataset.csv"
-        if [ "$i" -eq 1 ]; then
-            cat "$csv"
-        else
-            tail -n +2 "$csv"
-        fi | sed -e "s/^\"...\"/\"$label\"/" >> "$outfile"
-    done < "$reportfile"
-done
-
-echo "Generated chart data in $chartsdir/"
+echo "Generated chart data in $chartsdir/{thisyear,lastmonth,alltime}/"

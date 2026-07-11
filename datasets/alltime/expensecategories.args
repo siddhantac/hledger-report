@@ -1,3 +1,4 @@
 @common.args
---depth=0
+--yearly
+--depth=2
 ^expenses
