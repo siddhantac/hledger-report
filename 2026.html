@@ -1,0 +1,58 @@
+<html>
+  <head>
+    <title>Finance Charts — 2026</title>
+    <meta charset="utf-8">
+    <script src="https://cdn.jsdelivr.net/npm/vega@5.21.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-lite@5.2.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.20.2"></script>
+    <style>
+      nav { margin-bottom: 1em; font-family: sans-serif; }
+      nav a { margin-right: 0.5em; }
+      .chart { width: 100%; margin-bottom: 2em; }
+      #monthSelect { margin-bottom: 1.5em; font-family: sans-serif; }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <strong>2026</strong> |
+      <a href="lastmonth.html">Last Month</a> |
+      <a href="alltime.html">All Time</a>
+    </nav>
+
+    <label for="monthSelect">Month: </label>
+    <select id="monthSelect">
+      <option value="All">All months</option>
+      <option value="2026-01">2026-01</option>
+      <option value="2026-02">2026-02</option>
+      <option value="2026-03">2026-03</option>
+      <option value="2026-04">2026-04</option>
+      <option value="2026-05">2026-05</option>
+      <option value="2026-06">2026-06</option>
+      <option value="2026-07">2026-07</option>
+      <option value="2026-08">2026-08</option>
+      <option value="2026-09">2026-09</option>
+      <option value="2026-10">2026-10</option>
+      <option value="2026-11">2026-11</option>
+      <option value="2026-12">2026-12</option>
+    </select>
+
+    <div class="chart" id="vis0"></div>
+    <div class="chart" id="vis1"></div>
+    <div class="chart" id="vis2"></div>
+
+    <script type="text/javascript">
+      Promise.all([
+        vegaEmbed('#vis0', "charts/2026/incomevsexpenses.json"),
+        vegaEmbed('#vis1', "charts/2026/savings.json"),
+        vegaEmbed('#vis2', "charts/2026/expensecategories.json")
+      ]).then(function (results) {
+        var views = results.map(function (r) { return r.view; });
+        document.getElementById('monthSelect').addEventListener('change', function (e) {
+          views.forEach(function (view) {
+            view.signal('monthSelect', e.target.value).run();
+          });
+        });
+      });
+    </script>
+  </body>
+</html>

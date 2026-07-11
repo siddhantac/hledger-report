@@ -1,3 +1,4 @@
 @common.args
+--monthly
 --depth=2
 ^expenses

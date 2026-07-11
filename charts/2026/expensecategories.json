@@ -1,9 +1,13 @@
 {
   "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-  "title": "Expense Categories — This Year",
+  "title": "Expense Categories — 2026",
   "width": "container",
   "height": 400,
-  "data": { "url": "charts/thisyear/expensecategories.csv" },
+  "data": { "url": "charts/2026/expensecategories.csv" },
+  "params": [{ "name": "monthSelect", "value": "All" }],
+  "transform": [
+    { "filter": "monthSelect == 'All' || datum.period == monthSelect" }
+  ],
   "mark": "bar",
   "encoding": {
     "y": { "field": "account", "type": "nominal", "sort": "-x", "title": null },

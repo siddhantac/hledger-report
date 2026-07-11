@@ -1,10 +1,11 @@
 # finance-charts
 
-Minimal hledger + Vega-Lite dashboard, split into 3 time-sliced pages. Pattern
+Minimal hledger + Vega-Lite dashboard, split into time-sliced pages. Pattern
 cloned from [hledger-vega](https://github.com/xitian9/hledger-vega).
 
-- `thisyear.html` — income vs expenses by month, net savings by month,
-  expense categories (year-to-date total).
+- `2026.html` — income vs expenses by month, net savings by month, and
+  expense categories, for the year 2026. A month dropdown filters all three
+  charts down to a single month (or "All months" for the year total).
 - `lastmonth.html` — expense categories for the most recent completed month,
   and an income/expenses comparison against the month before that.
 - `alltime.html` — income vs expenses by year, expense categories by year
@@ -18,14 +19,13 @@ make data     # runs ./hledger-charts, writes charts/<slice>/*.csv
 make serve    # starts a local web server on :8000
 ```
 
-Then open http://127.0.0.1:8000 (redirects to `thisyear.html`), or open any
-of the 3 pages directly. Re-run `make data` any time you want to refresh the
-charts with the latest journal entries.
+Then open http://127.0.0.1:8000 (redirects to `2026.html`), or open any page
+directly. Re-run `make data` any time you want to refresh the charts with the
+latest journal entries.
 
 ## Structure
 
-Each time slice has its own self-contained folder under `datasets/` and
-`charts/`:
+Each page has its own self-contained folder under `datasets/` and `charts/`:
 
 ```
 datasets/<slice>/common.args      shared flags + period expression for that slice
@@ -34,10 +34,27 @@ charts/<slice>/*.report           combines one or more datasets into a named CSV
 charts/<slice>/*.json             Vega-Lite spec reading that CSV
 ```
 
-Time-slicing is done with hledger's smart-date period expressions
-(`-p thisyear`, `-p lastmonth`, `-b 2 months ago -e thismonth`), so nothing
-needs to be updated as time passes — re-running `make data` always picks up
-the correct "this year" / "last month" window relative to today.
+`lastmonth`'s dataset uses hledger's smart-date period expressions
+(`-p lastmonth`, `--begin=2 months ago --end=thismonth`), so it always
+tracks the correct window relative to today with no maintenance. Year pages
+like `2026` are fixed (`-p 2026`), not relative — adding a new year (e.g.
+2027) means copying the `datasets/2026/` and `charts/2026/` folders to a new
+`2027` folder, updating the period to `-p 2027`, adding a `2027.html`, and
+updating the nav links across pages (see below). The `alltime` page's
+year-by-year charts pick up new years automatically with no changes needed.
+
+### Month dropdown (year pages)
+
+`2026.html` has a `<select id="monthSelect">` wired via a small script to
+call `view.signal('monthSelect', value).run()` on all three embedded chart
+views. Each chart's Vega-Lite spec declares an unbound `monthSelect` param
+and a `filter` transform (`monthSelect == 'All' || datum.period == monthSelect`),
+so one dropdown drives all three charts at once. This requires the
+underlying dataset to have monthly granularity (`--monthly`) even for charts
+whose default view is an annual total — `datasets/2026/expensecategories.args`
+adds `--monthly` for exactly this reason; when "All months" is selected the
+filter is a no-op and the `sum` aggregate in the chart spec reproduces the
+same annual total as before.
 
 ## Customizing
 

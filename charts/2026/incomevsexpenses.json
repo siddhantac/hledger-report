@@ -1,9 +1,13 @@
 {
   "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
-  "title": "Income vs Expenses — This Year",
+  "title": "Income vs Expenses — 2026",
   "width": "container",
   "height": 400,
-  "data": { "url": "charts/thisyear/incomevsexpenses.csv" },
+  "data": { "url": "charts/2026/incomevsexpenses.csv" },
+  "params": [{ "name": "monthSelect", "value": "All" }],
+  "transform": [
+    { "filter": "monthSelect == 'All' || datum.period == monthSelect" }
+  ],
   "mark": "bar",
   "encoding": {
     "x": { "field": "period", "type": "ordinal", "title": null },
