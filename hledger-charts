@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+
+datasetsdir=./datasets
+chartsdir=./charts
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+
+mkdir -p "$chartsdir"
+
+for argsfile in "$datasetsdir"/*.args; do
+    name=$(basename "$argsfile" .args)
+    hledger balance --output-format=csv --layout=tidy @"$argsfile" > "$tmpdir/$name.csv"
+done
+
+for reportfile in "$chartsdir"/*.report; do
+    name=$(basename "$reportfile" .report)
+    outfile="$chartsdir/$name.csv"
+    : > "$outfile"
+    i=0
+    while IFS=';' read -r dataset label; do
+        [ -z "$dataset" ] && continue
+        i=$((i + 1))
+        csv="$tmpdir/$dataset.csv"
+        if [ "$i" -eq 1 ]; then
+            cat "$csv"
+        else
+            tail -n +2 "$csv"
+        fi | sed -e "s/^\"...\"/\"$label\"/" >> "$outfile"
+    done < "$reportfile"
+done
+
+echo "Generated chart data in $chartsdir/"

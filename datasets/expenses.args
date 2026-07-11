@@ -1,0 +1,3 @@
+@common.args
+--depth=0
+^expenses

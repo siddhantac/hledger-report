@@ -1,0 +1,16 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "title": "Expense Categories",
+  "width": "container",
+  "height": 400,
+  "data": { "url": "charts/expensecategories.csv" },
+  "mark": "bar",
+  "encoding": {
+    "y": { "field": "account", "type": "nominal", "sort": "-x", "title": null },
+    "x": { "field": "value", "type": "quantitative", "aggregate": "sum", "title": "Total spent" },
+    "tooltip": [
+      { "field": "account", "type": "nominal" },
+      { "field": "value", "type": "quantitative", "aggregate": "sum", "format": "$.2f" }
+    ]
+  }
+}

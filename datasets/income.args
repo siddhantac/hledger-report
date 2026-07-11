@@ -1,0 +1,4 @@
+@common.args
+--depth=0
+--invert
+^(revenue|income)
