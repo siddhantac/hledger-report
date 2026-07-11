@@ -6,13 +6,13 @@
   "data": { "url": "charts/incomevsexpenses.csv" },
   "mark": "bar",
   "encoding": {
-    "x": { "field": "start_date", "type": "temporal", "timeUnit": "yearmonth", "title": null },
+    "x": { "field": "period", "type": "ordinal", "title": null },
     "xOffset": { "field": "account" },
     "y": { "field": "value", "type": "quantitative", "title": "Amount" },
     "color": { "field": "account", "type": "nominal", "legend": { "title": null } },
     "tooltip": [
       { "field": "account", "type": "nominal" },
-      { "field": "start_date", "type": "temporal", "timeUnit": "yearmonth" },
+      { "field": "period", "type": "ordinal" },
       { "field": "value", "type": "quantitative", "format": "$.2f" }
     ]
   }
