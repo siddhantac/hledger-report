@@ -6,6 +6,15 @@ backend, no JS framework — everything is hand-authored flat files. Pattern
 is cloned from [hledger-vega](https://github.com/xitian9/hledger-vega)
 (`/Users/sid/workspace/projects/hledger-vega`), simplified for this MVP.
 
+## Workflow instructions
+
+- **Always commit after making changes.** Don't wait to be asked — the user
+  can revert via git if they want to roll back, so uncommitted work sitting
+  in the working tree is just risk with no benefit. Run `make clean` first
+  (generated CSVs must never be committed) and write a proper commit
+  message describing what changed and why, matching the style already in
+  `git log` (short summary line, bullet-point body for multi-part changes).
+
 ## Pipeline
 
 ```
