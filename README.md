@@ -3,11 +3,19 @@
 Minimal hledger + Vega-Lite dashboard, split into time-sliced pages. Pattern
 cloned from [hledger-vega](https://github.com/xitian9/hledger-vega).
 
-- `2026.html` — income vs expenses by month, net savings by month, and
-  expense categories, for the year 2026. A month dropdown filters all three
-  charts down to a single month (or "All months" for the year total).
-- `lastmonth.html` — expense categories for the most recent completed month,
-  and an income/expenses comparison against the month before that.
+- `2026.html` — a summary-cards row (Income/Expenses/Investments/Assets),
+  then switches between two chart layouts via a month dropdown:
+  - **All months** (year layout): income vs expenses by month (side by side
+    with net savings by month), expense categories bar, expense-categories
+    pie+table, investments pie+table.
+  - **A specific month** (month layout): expense categories bar,
+    expense-categories pie+table, investments pie+table. Income vs
+    expenses/net savings are hidden — filtered to one month they'd just be a
+    single bar, which isn't useful. The cards row stays, updated to that
+    month's numbers.
+- `lastmonth.html` — always the month layout: summary-cards row, expense
+  categories bar, expense-categories pie+table, investments pie+table. No
+  dropdown (there's only one month to show).
 - `alltime.html` — income vs expenses by year, expense categories by year
   (stacked), net worth over time.
 
@@ -56,6 +64,53 @@ adds `--monthly` for exactly this reason; when "All months" is selected the
 filter is a no-op and the `sum` aggregate in the chart spec reproduces the
 same annual total as before.
 
+### Pie charts and tables (`2026.html`, `lastmonth.html`)
+
+Each pie chart has a plain HTML `<table>` next to it showing the same
+numbers (Vega-Lite has no tabular mark worth using here). The table is
+populated by a small vanilla JS helper, inlined in each page: fetch the same
+CSV the pie chart reads, parse it, group by account, sum, sort descending.
+
+The investments pie/table (`charts/{2026,lastmonth}/investments.json`) is
+different from every other chart: it shows a point-in-time balance, not a
+period sum. On `2026.html`, "All months" shows the *latest available*
+balance (via a `joinaggregate` max-period + conditional filter transform),
+and a specific month shows the balance as of that month's end — summing
+across months would double-count a balance that persists month to month.
+
+### Investments dataset
+
+`datasets/{2026,lastmonth}/investments.args` uses the account regex
+`^assets:investment` — **edit this to match your own chart of accounts**;
+there's no universal convention for where investment holdings live (e.g.
+some journals use direct broker names like `assets:brokerage:etrade` with
+no common "investments" node). It uses `--depth=3`, not `--depth=2`, because
+`assets:investment` is itself depth 2 — depth 3 is needed to see the
+sub-holdings underneath it (brokerage account, 401k, etc.) rather than one
+collapsed total.
+
+### Display-friendly account names (`--drop`)
+
+`expensecategories.args` and `investments.args` add `--drop=N` so charts and
+tables show bare names (`rent`, `401k`) instead of full account paths
+(`expenses:rent`, `assets:investment:401k`). The drop count matches the
+`--depth`: `expensecategories.args` is `--depth=2 --drop=1` (drop the
+`expenses` root); `investments.args` is `--depth=3 --drop=2` (drop `assets`
+and `investment`). If you change the depth or the account regex, recompute
+the drop count — get it wrong and you'll either see no change or an empty
+account name.
+
+### Summary cards row
+
+`2026.html` and `lastmonth.html` both show a top row of four cards (Income,
+Expenses, Investments, Assets). Income/Expenses come from
+`incomevsexpenses.csv`; Investments/Assets are point-in-time balances (see
+above) via a new `datasets/{2026,lastmonth}/assets.args` dataset
+(`--historical --depth=0 ^assets`, i.e. every asset account, not just
+investments). `lastmonth.html` also has a data-only (no chart)
+`incomevsexpenses.csv` feeding its cards, generated from
+`datasets/lastmonth/{expenses,income}.args`.
+
 ## Customizing
 
 - `datasets/<slice>/expenses.args` and `income.args` assume standard
@@ -66,7 +121,11 @@ same annual total as before.
   `--value=then,USD`.
 - `expensecategories.args` uses `--depth=2` to group expenses by top-level
   category. Increase the depth for finer-grained breakdowns.
+- `investments.args` uses `--depth=3` and `^assets:investment` — see above,
+  edit the regex/depth to match your own accounts.
 - `datasets/alltime/networth.args` sums `^assets` and `^liabilities` at
   depth 0. This only produces a meaningful chart if your journal actually
   tracks asset/liability account balances — if it's income/expense-only,
   `alltime.html`'s net worth chart will render blank.
+- Page width is capped via `body { max-width: 75%; margin: 0 auto; }` in
+  each page's `<style>` block — adjust there if you want it wider/narrower.

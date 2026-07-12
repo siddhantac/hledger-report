@@ -1,0 +1,6 @@
+@common.args
+--historical
+--end=thismonth
+--depth=3
+--drop=2
+^assets:investment

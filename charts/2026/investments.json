@@ -1,0 +1,21 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "title": "Investments — 2026",
+  "width": "container",
+  "height": 400,
+  "data": { "url": "charts/2026/investments.csv" },
+  "params": [{ "name": "monthSelect", "value": "All" }],
+  "transform": [
+    { "joinaggregate": [{ "op": "max", "field": "period", "as": "maxPeriod" }] },
+    { "filter": "monthSelect == 'All' ? datum.period == datum.maxPeriod : datum.period == monthSelect" }
+  ],
+  "mark": { "type": "arc", "tooltip": true },
+  "encoding": {
+    "theta": { "field": "value", "type": "quantitative", "aggregate": "sum" },
+    "color": { "field": "account", "type": "nominal", "legend": { "title": null } },
+    "tooltip": [
+      { "field": "account", "type": "nominal" },
+      { "field": "value", "type": "quantitative", "aggregate": "sum", "format": "$.2f" }
+    ]
+  }
+}

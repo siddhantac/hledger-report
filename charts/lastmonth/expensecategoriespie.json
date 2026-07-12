@@ -1,0 +1,16 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "title": "Expense Categories — Last Month",
+  "width": "container",
+  "height": 400,
+  "data": { "url": "charts/lastmonth/expensecategories.csv" },
+  "mark": { "type": "arc", "tooltip": true },
+  "encoding": {
+    "theta": { "field": "value", "type": "quantitative", "aggregate": "sum" },
+    "color": { "field": "account", "type": "nominal", "legend": { "title": null } },
+    "tooltip": [
+      { "field": "account", "type": "nominal" },
+      { "field": "value", "type": "quantitative", "aggregate": "sum", "format": "$.2f" }
+    ]
+  }
+}

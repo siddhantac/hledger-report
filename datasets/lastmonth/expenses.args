@@ -1,6 +1,4 @@
 @common.args
---begin=2 months ago
---end=thismonth
---monthly
+-p lastmonth
 --depth=0
 ^expenses

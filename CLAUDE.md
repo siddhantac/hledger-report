@@ -32,22 +32,157 @@ dev machine has a real journal, see Testing below.
 ## Current pages (all built and committed)
 
 - **`index.html`** — meta-refresh redirect to `2026.html`.
-- **`2026.html`** — income vs expenses by month, net savings by month
-  (derived from the income-vs-expenses CSV via a `pivot`+`calculate`
-  transform, no separate dataset), expense categories by month. Has a
-  `<select id="monthSelect">` dropdown that filters **all three** charts to
-  a single month (or "All months" for the year view) — see mechanism below.
-- **`lastmonth.html`** — expense categories for the most recent completed
-  month, and an income/expenses comparison against the month before that
-  (2-month window). No month dropdown (not applicable at this granularity).
+- **`2026.html`** — switches between two chart **layouts** depending on the
+  `<select id="monthSelect">` dropdown, rather than just filtering one fixed
+  set of charts (see "Year layout vs month layout" below for why). Also has
+  a top summary-cards row (Income/Expenses/Investments/Assets) visible in
+  both layouts, always reflecting the selected month.
+- **`lastmonth.html`** — always the "month layout": summary-cards row,
+  expense-categories bar, expense-categories pie+table, investments
+  pie+table. No dropdown (single month, nothing to select).
 - **`alltime.html`** — income vs expenses by year, expense categories by
   year (stacked bar, colored by category), net worth over time (line chart,
   `^assets`+`^liabilities` at depth 0, only meaningful if the journal
-  actually tracks asset/liability accounts).
+  actually tracks asset/liability accounts). Untouched by the layout work
+  below — out of scope.
 
 Nav is a hand-written `<nav>` block duplicated at the top of every page
 (no shared partial/templating) — currently just 3 links, kept in sync
 manually across files.
+
+## Year layout vs month layout
+
+`2026.html`'s month dropdown used to just re-filter one fixed set of 3
+charts down to a single month — but for income-vs-expenses and net-savings,
+filtering to one month produces a degenerate chart (one bar for income, one
+for expenses), no more informative than the raw numbers. Fixed by defining
+two distinct layouts instead of one layout + a data filter:
+
+- **Year layout** (`2026.html`, dropdown = "All months"): income-vs-expenses
+  bar, net-savings bar, expense-categories bar, expense-categories pie+table,
+  investments pie+table.
+- **Month layout** (`2026.html` with a specific month selected, **and**
+  `lastmonth.html` unconditionally): expense-categories bar,
+  expense-categories pie+table, investments pie+table. Income-vs-expenses
+  and net-savings are dropped entirely (not just filtered) — this is why
+  `lastmonth.html`'s old 2-month income-vs-expenses comparison chart was
+  removed rather than kept, even though it wasn't itself the degenerate
+  single-bar case.
+
+On `2026.html` both layouts' shared charts live in the same page; switching
+is a CSS visibility toggle (`#yearOnlyCharts` div wrapping the
+income-vs-expenses + savings charts, hidding via `display:none` when the
+dropdown isn't "All") plus the existing `view.signal('monthSelect', ...)`
+data-filter mechanism for the charts that stay visible in both layouts.
+
+### Pie charts + tables
+
+Each pie chart has a real HTML `<table>` to its right (`.chart-row` flex
+container: chart div ~50% width, `<table>` ~50% width) showing the same
+numbers as the pie, since Vega-Lite has no native tabular/text-grid mark
+worth using for this. The table is populated by a small hand-written vanilla
+JS CSV fetch+parse+aggregate function, written inline per page (same
+no-shared-partial convention as nav) — `fetch(csvUrl)` → a quoted-CSV row
+parser (hledger's CSV output quotes every field) → group by `account`, sum
+`value` → sort descending → render `<tr>`s via `document.createElement`
+(not `innerHTML` string interpolation, to avoid any injection risk from
+account-name content). On `2026.html` the table refresh is called from the
+same `monthSelect` `change` listener that drives `view.signal(...)`, plus
+once on initial load (nothing fires a `change` event by default).
+
+### Investments chart/dataset
+
+New per-slice dataset (`datasets/{2026,lastmonth}/investments.args`),
+account regex `^assets:investment` (this user's actual chart of accounts —
+**not** a universal convention, hledger-vega's own example journal uses
+direct broker names like `assets:US:ETrade` with no common "investments"
+node, so don't assume this regex transfers to a different journal).
+**`--depth=3`**, not `--depth=2` like `expensecategories.args` — depth
+counts from the root, and `assets:investment` itself is already depth 2
+(`assets`=1, `investment`=2), so depth 2 collapses all sub-holdings
+(`assets:investment:brokerage`, `:401k`, ...) into one combined row. Getting
+the sub-account breakdown needs depth 3. (Caught by inspecting the generated
+CSV directly during testing — first attempt used depth=2 and produced a
+single undifferentiated `"assets:investment"` row.)
+
+Unlike every other chart here, investment balances are **point-in-time
+snapshots**, not period sums — so "All months" on `2026.html` can't just sum
+across months (that would wildly overcount a balance that persists month to
+month). Instead `charts/2026/investments.json` uses a `joinaggregate` (max
+of `period`) + conditional `filter` transform:
+```json
+"transform": [
+  { "joinaggregate": [{ "op": "max", "field": "period", "as": "maxPeriod" }] },
+  { "filter": "monthSelect == 'All' ? datum.period == datum.maxPeriod : datum.period == monthSelect" }
+]
+```
+"All months" shows the latest available balance; a specific month shows the
+balance as of that month's end. The inline table JS mirrors this with a
+`latestIfAll` option. `lastmonth.html`'s investments dataset has no
+`--monthly` (just `--historical --end=thismonth`), so it's already a single
+snapshot row per account — no filtering needed there at all.
+
+### `--drop` for display-friendly account names
+
+`expensecategories.args` and `investments.args` (all slices) now include
+`--drop=N` so the pie/bar/table all show bare names (`rent`, `401k`) instead
+of full paths (`expenses:rent`, `assets:investment:401k`). `--drop` changes
+the account name at the hledger CLI level, before it ever reaches the CSV —
+so it applies uniformly to every chart/table reading that dataset's CSV,
+with no per-chart relabeling needed. **The drop count is depth-dependent,
+not the same for every dataset**: `expensecategories.args` is `--depth=2
+--drop=1` (drops the `expenses` root, keeping the depth-2 category);
+`investments.args` is `--depth=3 --drop=2` (drops both `assets` and
+`investment`, keeping the depth-3 holding name). Get the drop count wrong
+and you either get no change or collapse everything to an empty string —
+verify with a raw `hledger balance` CLI call before wiring into `.args`.
+
+**Real bug this surfaced, now fixed:** `hledger-charts`'s relabeling `sed`
+step was `s/^"..."/"$label"/` with the three dots **unescaped** — in a sed
+BRE, `.` is "any character", so `"..."` matches *any exactly-3-character
+quoted field*, not just the literal ellipsis. This was dormant for years
+because every account name used to be a multi-part path (`expenses:tax`,
+never exactly 3 chars) — `--drop` is what exposed it, by producing short
+bare names for the first time. Any 3-letter category (`tax`, `gas`, `gym`,
+...) got silently wiped to the report's label on datasets with an *empty*
+label (`expensecategories.report`, `investments.report` — empty meaning
+"don't relabel, keep the real name"), because the sed still matched and
+replaced their real 3-char name with the empty string. Fixed by escaping
+the dots (`s/^"\.\.\."/"$label"/`). Separately, `expensecategories.report`
+and `investments.report` were given a fallback label (`(uncategorized)`
+instead of empty) for the *genuine* "..." case — hledger itself emits a
+literal `"..."` when `--drop` removes every remaining account-name
+component (e.g. a direct posting to the bare `expenses` account with no
+subcategory, rather than to any leaf category) — so that real edge case
+shows a meaningful label instead of a blank row too. Regression-tested via
+a 3-letter category (`gas`) and a direct-to-parent posting added to the
+synthetic test journal.
+
+### Summary cards row (Income / Expenses / Investments / Assets)
+
+Both `2026.html` and `lastmonth.html` have a `.cards-row` of 4 bordered,
+rounded-corner `.card` divs at the top (label on top in a smaller/muted
+font, big bold balance below). Needed a **new dataset**,
+`datasets/{2026,lastmonth}/assets.args` (`--historical`, `--depth=0`,
+`^assets`, report-relabeled to `"Assets"` same as the depth=0
+income/expenses datasets), since nothing existing summed *all* assets
+(the `investments` dataset is scoped to just `^assets:investment`).
+
+Also had to **partially resurrect** `lastmonth`'s income/expenses dataset,
+which the previous round deleted entirely (along with its chart) when the
+2-month comparison chart was dropped from the month layout. The chart stays
+gone, but the cards still need Income/Expenses totals for last month, so
+`datasets/lastmonth/{expenses,income}.args` and
+`charts/lastmonth/incomevsexpenses.report` were recreated — simplified to
+`-p lastmonth` (no `.json` chart file, no `--monthly`/2-month window; the
+original 2-month version was only needed for the chart that's now gone).
+
+On `2026.html`, Income/Expenses cards use the same period-sum filtering as
+every other flow-based chart (`{period: month}`); Investments/Assets cards
+use the `latestIfAll` snapshot logic described above for the investments
+chart. Both pages compute card totals with a `sumValue()` helper that shares
+its period-filtering logic (`filterByPeriod()`) with the table-rendering
+`aggregateRows()` helper, to avoid duplicating that logic a third time.
 
 ## Key facts and gotchas learned while building this
 
@@ -101,9 +236,15 @@ manually across files.
   year pages, kept separate from the existing This-Year/Last-Month/All-Time
   links — avoids the nav bar growing one inline link per year forever.
   Needs the year pages above to exist first.
-- **Month dropdown on other pages.** Only discussed/built for `2026.html`.
-  Not raised for `lastmonth.html` (single/two-month granularity already) or
+- **Month dropdown on other pages.** Only built for `2026.html`. Not raised
+  for `lastmonth.html` (single-month granularity already, and it now has no
+  dropdown at all — see "Year layout vs month layout" above) or
   `alltime.html` (yearly granularity).
+- **Pie+table rows, investments chart, and summary cards on `alltime.html`.**
+  Explicitly out of scope so far — only `2026.html`/`lastmonth.html` got the
+  new pie charts, tables, investments dataset, and cards row. `alltime.html`
+  did get the narrower-page CSS treatment (`body { max-width: ... }`) for
+  visual consistency, but nothing else. Could be extended later.
 - **Daily-expenses-within-last-month chart.** Was proposed as an option for
   `lastmonth.html` but explicitly not selected by the user — skipped.
 - **Shared nav partial / templating.** Flagged as a future scaling concern
@@ -131,6 +272,18 @@ parsing failure) and should be repeated for future changes:
    inspect `view.data(...)` / the scenegraph's mark `x`/`y`/`width` for
    correctness (e.g. confirming grouped vs. stacked bar positions, or that
    `view.signal('monthSelect', ...).run()` filters correctly).
+   **Node loader gotcha (cost real debugging time, avoid repeating it):**
+   `new vega.View(runtime).loader(customLoader)` — setting the loader via
+   the chained method call *after* construction — silently produces 0 rows
+   for every CSV-backed chart, no error. Two compounding bugs: (a) vega's
+   default Node file loader reads via `fs.readFile` with no encoding,
+   handing the CSV parser a raw `Buffer` it can't parse (0 rows, no throw);
+   (b) even after supplying a custom loader that reads proper utf8 text, it
+   must be passed **in the constructor options**
+   (`new vega.View(runtime, {renderer:'none', loader: myLoader})`) — the
+   initial data load already fires with the default loader before a
+   post-construction `.loader(...)` call takes effect. Always construct the
+   View with the loader already in the options object.
 4. Serve with `python3 -m http.server` on a scratch port and `curl` every
    page and chart JSON/CSV URL to confirm 200s and correct redirect targets.
 5. `make clean` before committing — generated CSVs must never be committed
@@ -139,6 +292,10 @@ parsing failure) and should be repeated for future changes:
 ## Misc
 
 - CDN pins (all pages): `vega@5.21.0`, `vega-lite@5.2.0`, `vega-embed@6.20.2`.
+- All pages now cap width via `body { max-width: 75%; margin: 0 auto;
+  padding: 0 1.5em 2em; }` plus `* { box-sizing: border-box; }` (the latter
+  matters for `.card`/`.chart-row` elements that mix `flex`, `padding`, and
+  `border`) — previously charts ran edge-to-edge with no page margin.
 - `.gitignore` also excludes `.claude/` (harness-local state, not project
   content).
 - Known cosmetic quirk: a year page's monthly charts show $0 bars for

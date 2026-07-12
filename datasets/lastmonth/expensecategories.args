@@ -1,4 +1,5 @@
 @common.args
 -p lastmonth
 --depth=2
+--drop=1
 ^expenses

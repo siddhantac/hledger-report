@@ -6,9 +6,20 @@
     <script src="https://cdn.jsdelivr.net/npm/vega-lite@5.2.0"></script>
     <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.20.2"></script>
     <style>
+      * { box-sizing: border-box; }
+      body { max-width: 75%; margin: 0 auto; padding: 0 1.5em 2em; }
       nav { margin-bottom: 1em; font-family: sans-serif; }
       nav a { margin-right: 0.5em; }
       .chart { width: 100%; margin-bottom: 2em; }
+      .chart-row { display: flex; gap: 2em; margin-bottom: 2em; align-items: flex-start; }
+      .chart-row .chart { flex: 1; min-width: 0; margin-bottom: 0; }
+      .chart-row table { flex: 1; border-collapse: collapse; font-family: sans-serif; }
+      .chart-row table th, .chart-row table td { border: 1px solid #ccc; padding: 4px 10px; text-align: right; }
+      .chart-row table th:first-child, .chart-row table td:first-child { text-align: left; }
+      .cards-row { display: flex; gap: 1em; margin-bottom: 2em; font-family: sans-serif; }
+      .card { flex: 1; border: 1px solid #ccc; border-radius: 8px; padding: 1em; text-align: center; }
+      .card-label { font-size: 0.85em; color: #666; margin-bottom: 0.3em; }
+      .card-value { font-size: 1.6em; font-weight: bold; }
     </style>
   </head>
   <body>
@@ -17,12 +28,123 @@
       <strong>Last Month</strong> |
       <a href="alltime.html">All Time</a>
     </nav>
+
+    <div class="cards-row">
+      <div class="card"><div class="card-label">Income</div><div class="card-value" id="card-income">—</div></div>
+      <div class="card"><div class="card-label">Expenses</div><div class="card-value" id="card-expenses">—</div></div>
+      <div class="card"><div class="card-label">Investments</div><div class="card-value" id="card-investments">—</div></div>
+      <div class="card"><div class="card-label">Assets</div><div class="card-value" id="card-assets">—</div></div>
+    </div>
+
     <div class="chart" id="vis0"></div>
-    <div class="chart" id="vis1"></div>
+
+    <div class="chart-row">
+      <div class="chart" id="vis1"></div>
+      <table id="expensecategoriestable"></table>
+    </div>
+    <div class="chart-row">
+      <div class="chart" id="vis2"></div>
+      <table id="investmentstable"></table>
+    </div>
 
     <script type="text/javascript">
-      vegaEmbed('#vis0', "charts/lastmonth/incomevsexpenses.json");
-      vegaEmbed('#vis1', "charts/lastmonth/expensecategories.json");
+      function parseCSV(text) {
+        const lines = text.trim().split('\n');
+        const parseLine = (line) => {
+          const fields = [];
+          let cur = '', inQuotes = false;
+          for (let i = 0; i < line.length; i++) {
+            const c = line[i];
+            if (inQuotes) {
+              if (c === '"') {
+                if (line[i + 1] === '"') { cur += '"'; i++; }
+                else inQuotes = false;
+              } else cur += c;
+            } else {
+              if (c === '"') inQuotes = true;
+              else if (c === ',') { fields.push(cur); cur = ''; }
+              else cur += c;
+            }
+          }
+          fields.push(cur);
+          return fields;
+        };
+        const header = parseLine(lines[0]);
+        return lines.slice(1).map(function (line) {
+          const fields = parseLine(line);
+          const obj = {};
+          header.forEach(function (h, i) { obj[h] = fields[i]; });
+          return obj;
+        });
+      }
+
+      function aggregateRows(rows) {
+        const totals = {};
+        rows.forEach(function (r) {
+          totals[r.account] = (totals[r.account] || 0) + parseFloat(r.value);
+        });
+        return Object.entries(totals).sort(function (a, b) { return b[1] - a[1]; });
+      }
+
+      function sumValue(rows) {
+        return rows.reduce(function (s, r) { return s + parseFloat(r.value); }, 0);
+      }
+
+      function formatCurrency(n) { return '$' + n.toFixed(2); }
+
+      function renderTable(tableEl, rows) {
+        const totals = aggregateRows(rows);
+        tableEl.innerHTML = '';
+        const headRow = document.createElement('tr');
+        ['Category', 'Amount'].forEach(function (h) {
+          const th = document.createElement('th');
+          th.textContent = h;
+          headRow.appendChild(th);
+        });
+        tableEl.appendChild(headRow);
+        totals.forEach(function (entry) {
+          const tr = document.createElement('tr');
+          const tdName = document.createElement('td');
+          tdName.textContent = entry[0];
+          const tdAmount = document.createElement('td');
+          tdAmount.textContent = formatCurrency(entry[1]);
+          tr.appendChild(tdName);
+          tr.appendChild(tdAmount);
+          tableEl.appendChild(tr);
+        });
+      }
+
+      vegaEmbed('#vis0', "charts/lastmonth/expensecategories.json");
+      vegaEmbed('#vis1', "charts/lastmonth/expensecategoriespie.json");
+      vegaEmbed('#vis2', "charts/lastmonth/investments.json");
+
+      fetch("charts/lastmonth/expensecategories.csv")
+        .then(function (r) { return r.text(); })
+        .then(function (text) { renderTable(document.getElementById('expensecategoriestable'), parseCSV(text)); });
+
+      fetch("charts/lastmonth/investments.csv")
+        .then(function (r) { return r.text(); })
+        .then(function (text) {
+          const rows = parseCSV(text);
+          renderTable(document.getElementById('investmentstable'), rows);
+          document.getElementById('card-investments').textContent = formatCurrency(sumValue(rows));
+        });
+
+      fetch("charts/lastmonth/assets.csv")
+        .then(function (r) { return r.text(); })
+        .then(function (text) {
+          document.getElementById('card-assets').textContent = formatCurrency(sumValue(parseCSV(text)));
+        });
+
+      fetch("charts/lastmonth/incomevsexpenses.csv")
+        .then(function (r) { return r.text(); })
+        .then(function (text) {
+          const rows = parseCSV(text);
+          const incomeRows = rows.filter(function (r) { return r.account === 'Income'; });
+          const expensesRows = rows.filter(function (r) { return r.account === 'Expenses'; });
+          document.getElementById('card-income').textContent = formatCurrency(sumValue(incomeRows));
+          document.getElementById('card-expenses').textContent = formatCurrency(sumValue(expensesRows));
+        });
     </script>
   </body>
 </html>

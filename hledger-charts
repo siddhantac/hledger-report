@@ -30,7 +30,7 @@ for slicedir in "$datasetsdir"/*/; do
                 cat "$csv"
             else
                 tail -n +2 "$csv"
-            fi | sed -e "s/^\"...\"/\"$label\"/" >> "$outfile"
+            fi | sed -e "s/^\"\.\.\.\"/\"$label\"/" >> "$outfile"
         done < "$reportfile"
     done
 done
