@@ -5,10 +5,13 @@
     <script src="https://cdn.jsdelivr.net/npm/vega@5.21.0"></script>
     <script src="https://cdn.jsdelivr.net/npm/vega-lite@5.2.0"></script>
     <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.20.2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-themes@2.15.0"></script>
     <style>
       body { max-width: 75%; margin: 0 auto; padding: 0 1.5em 2em; }
       nav { margin-bottom: 1em; font-family: sans-serif; }
       nav a { margin-right: 0.5em; }
+      .theme-picker { display: flex; align-items: center; gap: 1em; margin-bottom: 1.5em; font-family: sans-serif; flex-wrap: wrap; }
+      .theme-picker label { display: flex; align-items: center; gap: 0.3em; cursor: pointer; }
       .chart { width: 100%; margin-bottom: 2em; }
     </style>
   </head>
@@ -18,14 +21,48 @@
       <a href="lastmonth.html">Last Month</a> |
       <strong>All Time</strong>
     </nav>
+
+    <div class="theme-picker">
+      <span>Theme:</span>
+      <label><input type="radio" name="theme" value="default"> Default</label>
+      <label><input type="radio" name="theme" value="dark"> Dark</label>
+      <label><input type="radio" name="theme" value="quartz"> Quartz</label>
+      <label><input type="radio" name="theme" value="vox"> Vox</label>
+      <label><input type="radio" name="theme" value="fivethirtyeight"> FiveThirtyEight</label>
+      <label><input type="radio" name="theme" value="ggplot2"> ggplot2</label>
+    </div>
+
     <div class="chart" id="vis0"></div>
     <div class="chart" id="vis1"></div>
     <div class="chart" id="vis2"></div>
 
     <script type="text/javascript">
-      vegaEmbed('#vis0', "charts/alltime/incomevsexpenses.json");
-      vegaEmbed('#vis1', "charts/alltime/expensecategories.json");
-      vegaEmbed('#vis2', "charts/alltime/networth.json");
+      function themeConfig(theme) {
+        return theme === 'default' ? {} : { config: vegaThemes[theme] };
+      }
+
+      function embedAllCharts(theme) {
+        const opts = themeConfig(theme);
+        return Promise.all([
+          vegaEmbed('#vis0', "charts/alltime/incomevsexpenses.json", opts),
+          vegaEmbed('#vis1', "charts/alltime/expensecategories.json", opts),
+          vegaEmbed('#vis2', "charts/alltime/networth.json", opts)
+        ]);
+      }
+
+      let currentTheme = localStorage.getItem('chartTheme') || 'default';
+
+      document.querySelectorAll('input[name="theme"]').forEach(function (radio) {
+        radio.checked = (radio.value === currentTheme);
+        radio.addEventListener('change', function (e) {
+          if (!e.target.checked) return;
+          currentTheme = e.target.value;
+          localStorage.setItem('chartTheme', currentTheme);
+          embedAllCharts(currentTheme);
+        });
+      });
+
+      embedAllCharts(currentTheme);
     </script>
   </body>
 </html>

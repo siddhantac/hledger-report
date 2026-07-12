@@ -5,11 +5,14 @@
     <script src="https://cdn.jsdelivr.net/npm/vega@5.21.0"></script>
     <script src="https://cdn.jsdelivr.net/npm/vega-lite@5.2.0"></script>
     <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.20.2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-themes@2.15.0"></script>
     <style>
       * { box-sizing: border-box; }
       body { max-width: 75%; margin: 0 auto; padding: 0 1.5em 2em; }
       nav { margin-bottom: 1em; font-family: sans-serif; }
       nav a { margin-right: 0.5em; }
+      .theme-picker { display: flex; align-items: center; gap: 1em; margin-bottom: 1.5em; font-family: sans-serif; flex-wrap: wrap; }
+      .theme-picker label { display: flex; align-items: center; gap: 0.3em; cursor: pointer; }
       .chart { width: 100%; margin-bottom: 2em; }
       #monthSelect { margin-bottom: 1.5em; font-family: sans-serif; }
       .chart-row { display: flex; gap: 2em; margin-bottom: 2em; align-items: flex-start; }
@@ -29,6 +32,16 @@
       <a href="lastmonth.html">Last Month</a> |
       <a href="alltime.html">All Time</a>
     </nav>
+
+    <div class="theme-picker">
+      <span>Theme:</span>
+      <label><input type="radio" name="theme" value="default"> Default</label>
+      <label><input type="radio" name="theme" value="dark"> Dark</label>
+      <label><input type="radio" name="theme" value="quartz"> Quartz</label>
+      <label><input type="radio" name="theme" value="vox"> Vox</label>
+      <label><input type="radio" name="theme" value="fivethirtyeight"> FiveThirtyEight</label>
+      <label><input type="radio" name="theme" value="ggplot2"> ggplot2</label>
+    </div>
 
     <label for="monthSelect">Month: </label>
     <select id="monthSelect">
@@ -169,31 +182,63 @@
         document.getElementById('card-assets').textContent = formatCurrency(sumValue(assetsRows, { period: month, latestIfAll: true }));
       }
 
+      function themeConfig(theme) {
+        return theme === 'default' ? {} : { config: vegaThemes[theme] };
+      }
+
+      function embedAllCharts(theme) {
+        const opts = themeConfig(theme);
+        return Promise.all([
+          vegaEmbed('#vis0', "charts/2026/incomevsexpenses.json", opts),
+          vegaEmbed('#vis1', "charts/2026/savings.json", opts),
+          vegaEmbed('#vis2', "charts/2026/expensecategories.json", opts),
+          vegaEmbed('#vis3', "charts/2026/expensecategoriespie.json", opts),
+          vegaEmbed('#vis4', "charts/2026/investments.json", opts)
+        ]).then(function (results) {
+          return results.map(function (r) { return r.view; });
+        });
+      }
+
+      let currentViews = [];
+      let currentMonth = 'All';
+      let currentTheme = localStorage.getItem('chartTheme') || 'default';
+
+      document.querySelectorAll('input[name="theme"]').forEach(function (radio) {
+        radio.checked = (radio.value === currentTheme);
+        radio.addEventListener('change', function (e) {
+          if (!e.target.checked) return;
+          currentTheme = e.target.value;
+          localStorage.setItem('chartTheme', currentTheme);
+          embedAllCharts(currentTheme).then(function (views) {
+            currentViews = views;
+            currentViews.forEach(function (view) {
+              view.signal('monthSelect', currentMonth).run();
+            });
+          });
+        });
+      });
+
       Promise.all([
-        vegaEmbed('#vis0', "charts/2026/incomevsexpenses.json"),
-        vegaEmbed('#vis1', "charts/2026/savings.json"),
-        vegaEmbed('#vis2', "charts/2026/expensecategories.json"),
-        vegaEmbed('#vis3', "charts/2026/expensecategoriespie.json"),
-        vegaEmbed('#vis4', "charts/2026/investments.json"),
+        embedAllCharts(currentTheme),
         fetch("charts/2026/expensecategories.csv").then(function (r) { return r.text(); }),
         fetch("charts/2026/investments.csv").then(function (r) { return r.text(); }),
         fetch("charts/2026/incomevsexpenses.csv").then(function (r) { return r.text(); }),
         fetch("charts/2026/assets.csv").then(function (r) { return r.text(); })
       ]).then(function (results) {
-        const views = results.slice(0, 5).map(function (r) { return r.view; });
-        expenseCategoriesRows = parseCSV(results[5]);
-        investmentsRows = parseCSV(results[6]);
-        incomeExpensesRows = parseCSV(results[7]);
-        assetsRows = parseCSV(results[8]);
-        refreshAll('All');
+        currentViews = results[0];
+        expenseCategoriesRows = parseCSV(results[1]);
+        investmentsRows = parseCSV(results[2]);
+        incomeExpensesRows = parseCSV(results[3]);
+        assetsRows = parseCSV(results[4]);
+        refreshAll(currentMonth);
 
         document.getElementById('monthSelect').addEventListener('change', function (e) {
-          const month = e.target.value;
-          views.forEach(function (view) {
-            view.signal('monthSelect', month).run();
+          currentMonth = e.target.value;
+          currentViews.forEach(function (view) {
+            view.signal('monthSelect', currentMonth).run();
           });
-          document.getElementById('yearOnlyCharts').style.display = month === 'All' ? '' : 'none';
-          refreshAll(month);
+          document.getElementById('yearOnlyCharts').style.display = currentMonth === 'All' ? '' : 'none';
+          refreshAll(currentMonth);
         });
       });
     </script>

@@ -259,6 +259,10 @@ its period-filtering logic (`filterByPeriod()`) with the table-rendering
 - **Shared nav partial / templating.** Flagged as a future scaling concern
   once there are many year pages (hand-editing nav in N files per change),
   but explicitly deferred — "hold off until it's actually annoying."
+- **Page-chrome dark mode matching the chart theme.** Vega themes only
+  theme the charts themselves (see "Vega themes" above); nav/cards/tables
+  stay fixed light-mode CSS regardless of which radio is selected. Floated
+  as a possible follow-up, not requested/built.
 
 ## Testing / verification approach (reuse this next session)
 
@@ -298,9 +302,52 @@ parsing failure) and should be repeated for future changes:
 5. `make clean` before committing — generated CSVs must never be committed
    (`.gitignore` covers `charts/*/*.csv`).
 
+## Vega themes (radio buttons, all 3 pages)
+
+Each page has a `.theme-picker` row of radio buttons (Default, Dark,
+Quartz, Vox, FiveThirtyEight, ggplot2) directly below `<nav>`, using the
+[vega-themes](https://github.com/vega/vega-themes) package. **Pinned to
+`vega-themes@2.15.0`, not the current 3.x** — 3.x dropped the UMD/global
+build and ships ESM-only, which doesn't work with this project's plain
+`<script src="...">` tags (no bundler, no `type="module"`, matching how
+vega/vega-lite/vega-embed are already loaded). 2.15.0's UMD build sets
+`window.vegaThemes`, an object keyed by theme name (`vegaThemes.dark`,
+`.quartz`, etc.) — verified directly against the built CDN file, not
+guessed from docs.
+
+Mechanism: each page defines `embedAllCharts(theme)`, which builds a
+`vegaEmbed(el, spec, opts)` options object (`{}` for "default", or
+`{config: vegaThemes[theme]}` otherwise — `opts.config` is vega-embed's
+documented way to inject a Vega config that themes every chart on that
+call) and re-runs **every** `vegaEmbed()` call on the page. Switching
+themes means re-embedding from scratch — there's no cheaper "swap the
+theme on an existing view" API — so on `2026.html` specifically, the
+radio's `change` handler must re-apply the current `monthSelect` value to
+the freshly-created views afterward, or switching themes would silently
+reset the month filter back to "All" (a fresh embed always starts from the
+spec's declared default). Verified the config-merge itself using the
+existing headless-vega harness: `vl.compile(spec, {config: vegaThemes.dark})`
+correctly produces a themed Vega spec (`background: '#333'`, themed
+axis/style colors) — confirmed for all 6 options, each with a visibly
+different `background`/`range.category` so they're not silently no-ops.
+
+Chosen theme persists across all 3 pages via `localStorage['chartTheme']`
+(each page reads it on load to set the initial radio `checked` state and
+writes it on change) — without this, switching themes on one page would
+reset back to "Default" on every navigation, which would undermine the
+point of "easily modifiable."
+
+Only the Vega-rendered charts are themed. The surrounding page chrome (nav,
+cards row, tables, dropdown) is separate hand-written CSS and does **not**
+change with the theme — e.g. picking "Dark" gives dark chart backgrounds
+inside an otherwise-white page. Matching the page chrome to the chart theme
+(dark-mode CSS for nav/cards/tables) was floated as a possible next step
+but not requested — only the chart-theming + radio buttons were asked for.
+
 ## Misc
 
-- CDN pins (all pages): `vega@5.21.0`, `vega-lite@5.2.0`, `vega-embed@6.20.2`.
+- CDN pins (all pages): `vega@5.21.0`, `vega-lite@5.2.0`, `vega-embed@6.20.2`,
+  `vega-themes@2.15.0`.
 - All pages now cap width via `body { max-width: 75%; margin: 0 auto;
   padding: 0 1.5em 2em; }` plus `* { box-sizing: border-box; }` (the latter
   matters for `.card`/`.chart-row` elements that mix `flex`, `padding`, and

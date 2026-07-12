@@ -5,11 +5,14 @@
     <script src="https://cdn.jsdelivr.net/npm/vega@5.21.0"></script>
     <script src="https://cdn.jsdelivr.net/npm/vega-lite@5.2.0"></script>
     <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.20.2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-themes@2.15.0"></script>
     <style>
       * { box-sizing: border-box; }
       body { max-width: 75%; margin: 0 auto; padding: 0 1.5em 2em; }
       nav { margin-bottom: 1em; font-family: sans-serif; }
       nav a { margin-right: 0.5em; }
+      .theme-picker { display: flex; align-items: center; gap: 1em; margin-bottom: 1.5em; font-family: sans-serif; flex-wrap: wrap; }
+      .theme-picker label { display: flex; align-items: center; gap: 0.3em; cursor: pointer; }
       .chart { width: 100%; margin-bottom: 2em; }
       .chart-row { display: flex; gap: 2em; margin-bottom: 2em; align-items: flex-start; }
       .chart-row .chart { flex: 1; min-width: 0; margin-bottom: 0; }
@@ -28,6 +31,16 @@
       <strong>Last Month</strong> |
       <a href="alltime.html">All Time</a>
     </nav>
+
+    <div class="theme-picker">
+      <span>Theme:</span>
+      <label><input type="radio" name="theme" value="default"> Default</label>
+      <label><input type="radio" name="theme" value="dark"> Dark</label>
+      <label><input type="radio" name="theme" value="quartz"> Quartz</label>
+      <label><input type="radio" name="theme" value="vox"> Vox</label>
+      <label><input type="radio" name="theme" value="fivethirtyeight"> FiveThirtyEight</label>
+      <label><input type="radio" name="theme" value="ggplot2"> ggplot2</label>
+    </div>
 
     <div class="cards-row">
       <div class="card"><div class="card-label">Income</div><div class="card-value" id="card-income">—</div></div>
@@ -114,9 +127,32 @@
         });
       }
 
-      vegaEmbed('#vis0', "charts/lastmonth/expensecategories.json");
-      vegaEmbed('#vis1', "charts/lastmonth/expensecategoriespie.json");
-      vegaEmbed('#vis2', "charts/lastmonth/investments.json");
+      function themeConfig(theme) {
+        return theme === 'default' ? {} : { config: vegaThemes[theme] };
+      }
+
+      function embedAllCharts(theme) {
+        const opts = themeConfig(theme);
+        return Promise.all([
+          vegaEmbed('#vis0', "charts/lastmonth/expensecategories.json", opts),
+          vegaEmbed('#vis1', "charts/lastmonth/expensecategoriespie.json", opts),
+          vegaEmbed('#vis2', "charts/lastmonth/investments.json", opts)
+        ]);
+      }
+
+      let currentTheme = localStorage.getItem('chartTheme') || 'default';
+
+      document.querySelectorAll('input[name="theme"]').forEach(function (radio) {
+        radio.checked = (radio.value === currentTheme);
+        radio.addEventListener('change', function (e) {
+          if (!e.target.checked) return;
+          currentTheme = e.target.value;
+          localStorage.setItem('chartTheme', currentTheme);
+          embedAllCharts(currentTheme);
+        });
+      });
+
+      embedAllCharts(currentTheme);
 
       fetch("charts/lastmonth/expensecategories.csv")
         .then(function (r) { return r.text(); })

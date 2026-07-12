@@ -111,6 +111,16 @@ investments). `lastmonth.html` also has a data-only (no chart)
 `incomevsexpenses.csv` feeding its cards, generated from
 `datasets/lastmonth/{expenses,income}.args`.
 
+### Themes
+
+All three pages have a row of theme radio buttons (Default, Dark, Quartz,
+Vox, FiveThirtyEight, ggplot2) below the nav bar, using
+[vega-themes](https://github.com/vega/vega-themes). Picking one re-embeds
+every chart on the page with that theme's Vega config and remembers your
+choice (via `localStorage`) across all three pages. Only the charts
+themselves are themed — the surrounding page (nav, cards, tables) keeps its
+own fixed light-mode styling regardless of which theme is selected.
+
 ## Customizing
 
 - `datasets/<slice>/expenses.args` and `income.args` assume standard
@@ -129,3 +139,11 @@ investments). `lastmonth.html` also has a data-only (no chart)
   `alltime.html`'s net worth chart will render blank.
 - Page width is capped via `body { max-width: 75%; margin: 0 auto; }` in
   each page's `<style>` block — adjust there if you want it wider/narrower.
+- The `.theme-picker` radio list is hardcoded per page (same
+  no-shared-partial convention as nav). To add/remove a theme option, edit
+  the `<label>` list and make sure the `value` matches a key on
+  `vegaThemes` (see its [README](https://github.com/vega/vega-themes) for
+  the full list — `carbong10`, `excel`, `googlecharts`, `latimes`,
+  `powerbi`, `urbaninstitute` are also available but not currently wired
+  in). Keep `vega-themes` pinned to `2.x` — `3.x` is ESM-only and won't work
+  with this project's plain `<script src>` tags.
