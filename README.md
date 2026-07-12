@@ -3,8 +3,9 @@
 Minimal hledger + Vega-Lite dashboard, split into time-sliced pages. Pattern
 cloned from [hledger-vega](https://github.com/xitian9/hledger-vega).
 
-- `2026.html` — a summary-cards row (Income/Expenses/Investments/Assets),
-  then switches between two chart layouts via a month dropdown:
+- `2020.html` … `2026.html` — one page per year. Each has a summary-cards
+  row (Income/Expenses/Investments/Assets), then switches between two chart
+  layouts via a month dropdown:
   - **All months** (year layout): income vs expenses by month (side by side
     with net savings by month), expense categories bar, expense-categories
     pie+table, investments pie+table.
@@ -45,42 +46,51 @@ charts/<slice>/*.json             Vega-Lite spec reading that CSV
 `lastmonth`'s dataset uses hledger's smart-date period expressions
 (`-p lastmonth`, `--begin=2 months ago --end=thismonth`), so it always
 tracks the correct window relative to today with no maintenance. Year pages
-like `2026` are fixed (`-p 2026`), not relative — adding a new year (e.g.
-2027) means copying the `datasets/2026/` and `charts/2026/` folders to a new
-`2027` folder, updating the period to `-p 2027`, adding a `2027.html`, and
-updating the nav links across pages (see below). The `alltime` page's
-year-by-year charts pick up new years automatically with no changes needed.
+are fixed (`-p 2020`, `-p 2021`, ... `-p 2026`), not relative — adding a new
+year (e.g. 2027) means copying `datasets/2026/` and `charts/2026/` to a new
+folder, updating the period, adding a new `<year>.html`, and adding that
+year to the nav `<select>` on every page (see "Yearly Reports nav" below).
+The `alltime` page's year-by-year charts pick up new years automatically
+with no changes needed.
+
+### Yearly Reports nav
+
+Every page's nav has a `<select>` listing every year page (2020–2026) that
+navigates via `location.href` on change, instead of one `<a>` per year —
+avoids the nav bar growing forever as more years are added. On a year page,
+that year is pre-selected; on `lastmonth.html`/`alltime.html` a "Yearly
+Reports" placeholder is selected instead.
 
 ### Month dropdown (year pages)
 
-`2026.html` has a `<select id="monthSelect">` wired via a small script to
-call `view.signal('monthSelect', value).run()` on all three embedded chart
-views. Each chart's Vega-Lite spec declares an unbound `monthSelect` param
-and a `filter` transform (`monthSelect == 'All' || datum.period == monthSelect`),
-so one dropdown drives all three charts at once. This requires the
-underlying dataset to have monthly granularity (`--monthly`) even for charts
-whose default view is an annual total — `datasets/2026/expensecategories.args`
+Each year page has a `<select id="monthSelect">` wired via a small script
+to call `view.signal('monthSelect', value).run()` on all five embedded
+chart views. Each chart's Vega-Lite spec declares an unbound `monthSelect`
+param and a `filter` transform (`monthSelect == 'All' || datum.period ==
+monthSelect`), so one dropdown drives all the charts at once. This requires
+the underlying dataset to have monthly granularity (`--monthly`) even for
+charts whose default view is an annual total — `expensecategories.args`
 adds `--monthly` for exactly this reason; when "All months" is selected the
 filter is a no-op and the `sum` aggregate in the chart spec reproduces the
 same annual total as before.
 
-### Pie charts and tables (`2026.html`, `lastmonth.html`)
+### Pie charts and tables (year pages, `lastmonth.html`)
 
 Each pie chart has a plain HTML `<table>` next to it showing the same
 numbers (Vega-Lite has no tabular mark worth using here). The table is
 populated by a small vanilla JS helper, inlined in each page: fetch the same
 CSV the pie chart reads, parse it, group by account, sum, sort descending.
 
-The investments pie/table (`charts/{2026,lastmonth}/investments.json`) is
+The investments pie/table (`charts/{<year>,lastmonth}/investments.json`) is
 different from every other chart: it shows a point-in-time balance, not a
-period sum. On `2026.html`, "All months" shows the *latest available*
+period sum. On year pages, "All months" shows the *latest available*
 balance (via a `joinaggregate` max-period + conditional filter transform),
 and a specific month shows the balance as of that month's end — summing
 across months would double-count a balance that persists month to month.
 
 ### Investments dataset
 
-`datasets/{2026,lastmonth}/investments.args` uses the account regex
+`datasets/{<year>,lastmonth}/investments.args` uses the account regex
 `^assets:investment` — **edit this to match your own chart of accounts**;
 there's no universal convention for where investment holdings live (e.g.
 some journals use direct broker names like `assets:brokerage:etrade` with
@@ -102,10 +112,10 @@ account name.
 
 ### Summary cards row
 
-`2026.html` and `lastmonth.html` both show a top row of four cards (Income,
+Every year page and `lastmonth.html` show a top row of four cards (Income,
 Expenses, Investments, Assets). Income/Expenses come from
 `incomevsexpenses.csv`; Investments/Assets are point-in-time balances (see
-above) via a new `datasets/{2026,lastmonth}/assets.args` dataset
+above) via a `datasets/{<year>,lastmonth}/assets.args` dataset
 (`--historical --depth=0 ^assets`, i.e. every asset account, not just
 investments). `lastmonth.html` also has a data-only (no chart)
 `incomevsexpenses.csv` feeding its cards, generated from
@@ -113,12 +123,12 @@ investments). `lastmonth.html` also has a data-only (no chart)
 
 ### Themes
 
-All three pages have a row of theme radio buttons (Default, Dark, Quartz,
-Vox, FiveThirtyEight, ggplot2) below the nav bar, using
+Every page has a row of theme radio buttons (Default, Dark, Quartz, Vox,
+FiveThirtyEight, ggplot2) below the nav bar, using
 [vega-themes](https://github.com/vega/vega-themes). Picking one re-embeds
 every chart on the page with that theme's Vega config and remembers your
-choice (via `localStorage`) across all three pages. Defaults to **Vox** on
-first visit.
+choice (via `localStorage`) across every page. Defaults to **Vox** on first
+visit.
 
 Cards, tables, and the page background also restyle to match, via CSS
 custom properties (`--bg`, `--card-bg`, `--border`, `--muted`, `--accent`,

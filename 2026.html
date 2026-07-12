@@ -38,7 +38,15 @@
   </head>
   <body>
     <nav>
-      <strong>2026</strong> |
+      <select onchange="if (this.value) location.href = this.value + '.html';">
+        <option value="2020">2020</option>
+        <option value="2021">2021</option>
+        <option value="2022">2022</option>
+        <option value="2023">2023</option>
+        <option value="2024">2024</option>
+        <option value="2025">2025</option>
+        <option value="2026" selected>2026</option>
+      </select> |
       <a href="lastmonth.html">Last Month</a> |
       <a href="alltime.html">All Time</a>
     </nav>

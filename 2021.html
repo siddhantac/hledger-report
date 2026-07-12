@@ -1,0 +1,286 @@
+<html>
+  <head>
+    <title>Finance Charts — 2021</title>
+    <meta charset="utf-8">
+    <script src="https://cdn.jsdelivr.net/npm/vega@5.21.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-lite@5.2.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.20.2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vega-themes@2.15.0"></script>
+    <style>
+      :root {
+        --bg: #fff;
+        --fg: #222;
+        --card-bg: #fff;
+        --border: #ccc;
+        --muted: #666;
+        --accent: #4c78a8;
+      }
+      * { box-sizing: border-box; }
+      body { max-width: 75%; margin: 0 auto; padding: 0 1.5em 2em; background: var(--bg); color: var(--fg); }
+      nav { margin-bottom: 1em; font-family: sans-serif; }
+      nav a { margin-right: 0.5em; }
+      .theme-picker { display: flex; align-items: center; gap: 1em; margin-bottom: 1.5em; font-family: sans-serif; flex-wrap: wrap; }
+      .theme-picker label { display: flex; align-items: center; gap: 0.3em; cursor: pointer; }
+      .chart { width: 100%; margin-bottom: 2em; }
+      #monthSelect { margin-bottom: 1.5em; font-family: sans-serif; }
+      .chart-row { display: flex; gap: 2em; margin-bottom: 2em; align-items: flex-start; }
+      .chart-row .chart { flex: 1; min-width: 0; margin-bottom: 0; }
+      .chart-row table { flex: 1; border-collapse: collapse; font-family: sans-serif; background: var(--card-bg); }
+      .chart-row table th, .chart-row table td { border: 1px solid var(--border); padding: 4px 10px; text-align: right; }
+      .chart-row table th:first-child, .chart-row table td:first-child { text-align: left; }
+      .chart-row table th { color: var(--muted); font-weight: 600; }
+      .chart-row table td:last-child { color: var(--accent); font-weight: 600; }
+      .cards-row { display: flex; gap: 1em; margin-bottom: 2em; font-family: sans-serif; }
+      .card { flex: 1; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 1em; text-align: center; }
+      .card-label { font-size: 0.85em; color: var(--muted); margin-bottom: 0.3em; }
+      .card-value { font-size: 1.6em; font-weight: bold; color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <select onchange="if (this.value) location.href = this.value + '.html';">
+        <option value="2020">2020</option>
+        <option value="2021" selected>2021</option>
+        <option value="2022">2022</option>
+        <option value="2023">2023</option>
+        <option value="2024">2024</option>
+        <option value="2025">2025</option>
+        <option value="2026">2026</option>
+      </select> |
+      <a href="lastmonth.html">Last Month</a> |
+      <a href="alltime.html">All Time</a>
+    </nav>
+
+    <div class="theme-picker">
+      <span>Theme:</span>
+      <label><input type="radio" name="theme" value="default"> Default</label>
+      <label><input type="radio" name="theme" value="dark"> Dark</label>
+      <label><input type="radio" name="theme" value="quartz"> Quartz</label>
+      <label><input type="radio" name="theme" value="vox"> Vox</label>
+      <label><input type="radio" name="theme" value="fivethirtyeight"> FiveThirtyEight</label>
+      <label><input type="radio" name="theme" value="ggplot2"> ggplot2</label>
+    </div>
+
+    <label for="monthSelect">Month: </label>
+    <select id="monthSelect">
+      <option value="All">All months</option>
+      <option value="2021-01">2021-01</option>
+      <option value="2021-02">2021-02</option>
+      <option value="2021-03">2021-03</option>
+      <option value="2021-04">2021-04</option>
+      <option value="2021-05">2021-05</option>
+      <option value="2021-06">2021-06</option>
+      <option value="2021-07">2021-07</option>
+      <option value="2021-08">2021-08</option>
+      <option value="2021-09">2021-09</option>
+      <option value="2021-10">2021-10</option>
+      <option value="2021-11">2021-11</option>
+      <option value="2021-12">2021-12</option>
+    </select>
+
+    <div class="cards-row">
+      <div class="card"><div class="card-label">Income</div><div class="card-value" id="card-income">—</div></div>
+      <div class="card"><div class="card-label">Expenses</div><div class="card-value" id="card-expenses">—</div></div>
+      <div class="card"><div class="card-label">Investments</div><div class="card-value" id="card-investments">—</div></div>
+      <div class="card"><div class="card-label">Assets</div><div class="card-value" id="card-assets">—</div></div>
+    </div>
+
+    <div id="yearOnlyCharts">
+      <div class="chart-row">
+        <div class="chart" id="vis0"></div>
+        <div class="chart" id="vis1"></div>
+      </div>
+    </div>
+    <div class="chart" id="vis2"></div>
+
+    <div class="chart-row">
+      <div class="chart" id="vis3"></div>
+      <table id="expensecategoriestable"></table>
+    </div>
+    <div class="chart-row">
+      <div class="chart" id="vis4"></div>
+      <table id="investmentstable"></table>
+    </div>
+
+    <script type="text/javascript">
+      function parseCSV(text) {
+        const lines = text.trim().split('\n');
+        const parseLine = (line) => {
+          const fields = [];
+          let cur = '', inQuotes = false;
+          for (let i = 0; i < line.length; i++) {
+            const c = line[i];
+            if (inQuotes) {
+              if (c === '"') {
+                if (line[i + 1] === '"') { cur += '"'; i++; }
+                else inQuotes = false;
+              } else cur += c;
+            } else {
+              if (c === '"') inQuotes = true;
+              else if (c === ',') { fields.push(cur); cur = ''; }
+              else cur += c;
+            }
+          }
+          fields.push(cur);
+          return fields;
+        };
+        const header = parseLine(lines[0]);
+        return lines.slice(1).map(function (line) {
+          const fields = parseLine(line);
+          const obj = {};
+          header.forEach(function (h, i) { obj[h] = fields[i]; });
+          return obj;
+        });
+      }
+
+      function filterByPeriod(rows, opts) {
+        opts = opts || {};
+        if (opts.period && opts.period !== 'All') {
+          return rows.filter(function (r) { return r.period === opts.period; });
+        } else if (opts.latestIfAll) {
+          const maxPeriod = rows.reduce(function (m, r) { return r.period > m ? r.period : m; }, '');
+          return rows.filter(function (r) { return r.period === maxPeriod; });
+        }
+        return rows;
+      }
+
+      function aggregateRows(rows, opts) {
+        const filtered = filterByPeriod(rows, opts);
+        const totals = {};
+        filtered.forEach(function (r) {
+          totals[r.account] = (totals[r.account] || 0) + parseFloat(r.value);
+        });
+        return Object.entries(totals).sort(function (a, b) { return b[1] - a[1]; });
+      }
+
+      function sumValue(rows, opts) {
+        return filterByPeriod(rows, opts).reduce(function (s, r) { return s + parseFloat(r.value); }, 0);
+      }
+
+      function formatCurrency(n) { return '$' + n.toFixed(2); }
+
+      function renderTable(tableEl, rows, opts) {
+        const totals = aggregateRows(rows, opts);
+        tableEl.innerHTML = '';
+        const headRow = document.createElement('tr');
+        ['Category', 'Amount'].forEach(function (h) {
+          const th = document.createElement('th');
+          th.textContent = h;
+          headRow.appendChild(th);
+        });
+        tableEl.appendChild(headRow);
+        totals.forEach(function (entry) {
+          const tr = document.createElement('tr');
+          const tdName = document.createElement('td');
+          tdName.textContent = entry[0];
+          const tdAmount = document.createElement('td');
+          tdAmount.textContent = formatCurrency(entry[1]);
+          tr.appendChild(tdName);
+          tr.appendChild(tdAmount);
+          tableEl.appendChild(tr);
+        });
+      }
+
+      const expenseCategoriesTableEl = document.getElementById('expensecategoriestable');
+      const investmentsTableEl = document.getElementById('investmentstable');
+      let expenseCategoriesRows = [];
+      let investmentsRows = [];
+      let incomeExpensesRows = [];
+      let assetsRows = [];
+
+      function refreshAll(month) {
+        renderTable(expenseCategoriesTableEl, expenseCategoriesRows, { period: month });
+        renderTable(investmentsTableEl, investmentsRows, { period: month, latestIfAll: true });
+
+        const incomeRows = incomeExpensesRows.filter(function (r) { return r.account === 'Income'; });
+        const expensesRows = incomeExpensesRows.filter(function (r) { return r.account === 'Expenses'; });
+        document.getElementById('card-income').textContent = formatCurrency(sumValue(incomeRows, { period: month }));
+        document.getElementById('card-expenses').textContent = formatCurrency(sumValue(expensesRows, { period: month }));
+        document.getElementById('card-investments').textContent = formatCurrency(sumValue(investmentsRows, { period: month, latestIfAll: true }));
+        document.getElementById('card-assets').textContent = formatCurrency(sumValue(assetsRows, { period: month, latestIfAll: true }));
+      }
+
+      function themeConfig(theme) {
+        return theme === 'default' ? {} : { config: vegaThemes[theme] };
+      }
+
+      const chromePalettes = {
+        default: { bg: '#fff', fg: '#222', cardBg: '#fff', border: '#ccc', muted: '#666', accent: '#4c78a8' },
+        dark: { bg: '#222', fg: '#eee', cardBg: '#333', border: '#555', muted: '#aaa', accent: '#5c9aeb' },
+        quartz: { bg: '#f9f9f9', fg: '#333', cardBg: '#fff', border: '#e0d3d8', muted: '#8a6b76', accent: '#ab5787' },
+        vox: { bg: '#fff', fg: '#222', cardBg: '#fff', border: '#cddbe1', muted: '#5b7480', accent: '#3e5c69' },
+        fivethirtyeight: { bg: '#f0f0f0', fg: '#3f3f3f', cardBg: '#fff', border: '#d5d5d5', muted: '#8b8b8b', accent: '#30a2da' },
+        ggplot2: { bg: '#fff', fg: '#1a1a1a', cardBg: '#f2f2f2', border: '#cccccc', muted: '#7f7f7f', accent: '#333333' }
+      };
+
+      function applyChromeTheme(theme) {
+        const p = chromePalettes[theme] || chromePalettes.default;
+        const root = document.documentElement.style;
+        root.setProperty('--bg', p.bg);
+        root.setProperty('--fg', p.fg);
+        root.setProperty('--card-bg', p.cardBg);
+        root.setProperty('--border', p.border);
+        root.setProperty('--muted', p.muted);
+        root.setProperty('--accent', p.accent);
+      }
+
+      function embedAllCharts(theme) {
+        const opts = themeConfig(theme);
+        return Promise.all([
+          vegaEmbed('#vis0', "charts/2021/incomevsexpenses.json", opts),
+          vegaEmbed('#vis1', "charts/2021/savings.json", opts),
+          vegaEmbed('#vis2', "charts/2021/expensecategories.json", opts),
+          vegaEmbed('#vis3', "charts/2021/expensecategoriespie.json", opts),
+          vegaEmbed('#vis4', "charts/2021/investments.json", opts)
+        ]).then(function (results) {
+          return results.map(function (r) { return r.view; });
+        });
+      }
+
+      let currentViews = [];
+      let currentMonth = 'All';
+      let currentTheme = localStorage.getItem('chartTheme') || 'vox';
+      applyChromeTheme(currentTheme);
+
+      document.querySelectorAll('input[name="theme"]').forEach(function (radio) {
+        radio.checked = (radio.value === currentTheme);
+        radio.addEventListener('change', function (e) {
+          if (!e.target.checked) return;
+          currentTheme = e.target.value;
+          localStorage.setItem('chartTheme', currentTheme);
+          applyChromeTheme(currentTheme);
+          embedAllCharts(currentTheme).then(function (views) {
+            currentViews = views;
+            currentViews.forEach(function (view) {
+              view.signal('monthSelect', currentMonth).run();
+            });
+          });
+        });
+      });
+
+      Promise.all([
+        embedAllCharts(currentTheme),
+        fetch("charts/2021/expensecategories.csv").then(function (r) { return r.text(); }),
+        fetch("charts/2021/investments.csv").then(function (r) { return r.text(); }),
+        fetch("charts/2021/incomevsexpenses.csv").then(function (r) { return r.text(); }),
+        fetch("charts/2021/assets.csv").then(function (r) { return r.text(); })
+      ]).then(function (results) {
+        currentViews = results[0];
+        expenseCategoriesRows = parseCSV(results[1]);
+        investmentsRows = parseCSV(results[2]);
+        incomeExpensesRows = parseCSV(results[3]);
+        assetsRows = parseCSV(results[4]);
+        refreshAll(currentMonth);
+
+        document.getElementById('monthSelect').addEventListener('change', function (e) {
+          currentMonth = e.target.value;
+          currentViews.forEach(function (view) {
+            view.signal('monthSelect', currentMonth).run();
+          });
+          document.getElementById('yearOnlyCharts').style.display = currentMonth === 'All' ? '' : 'none';
+          refreshAll(currentMonth);
+        });
+      });
+    </script>
+  </body>
+</html>

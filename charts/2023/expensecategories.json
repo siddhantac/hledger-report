@@ -1,0 +1,20 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "title": "Expense Categories — 2023",
+  "width": "container",
+  "height": 400,
+  "data": { "url": "charts/2023/expensecategories.csv" },
+  "params": [{ "name": "monthSelect", "value": "All" }],
+  "transform": [
+    { "filter": "monthSelect == 'All' || datum.period == monthSelect" }
+  ],
+  "mark": "bar",
+  "encoding": {
+    "y": { "field": "account", "type": "nominal", "sort": "-x", "title": null },
+    "x": { "field": "value", "type": "quantitative", "aggregate": "sum", "title": "Total spent" },
+    "tooltip": [
+      { "field": "account", "type": "nominal" },
+      { "field": "value", "type": "quantitative", "aggregate": "sum", "format": "$.2f" }
+    ]
+  }
+}

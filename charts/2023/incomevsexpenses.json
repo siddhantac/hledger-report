@@ -1,0 +1,23 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "title": "Income vs Expenses — 2023",
+  "width": "container",
+  "height": 400,
+  "data": { "url": "charts/2023/incomevsexpenses.csv" },
+  "params": [{ "name": "monthSelect", "value": "All" }],
+  "transform": [
+    { "filter": "monthSelect == 'All' || datum.period == monthSelect" }
+  ],
+  "mark": "bar",
+  "encoding": {
+    "x": { "field": "period", "type": "ordinal", "title": null },
+    "xOffset": { "field": "account" },
+    "y": { "field": "value", "type": "quantitative", "title": "Amount" },
+    "color": { "field": "account", "type": "nominal", "legend": { "title": null } },
+    "tooltip": [
+      { "field": "account", "type": "nominal" },
+      { "field": "period", "type": "ordinal" },
+      { "field": "value", "type": "quantitative", "format": "$.2f" }
+    ]
+  }
+}

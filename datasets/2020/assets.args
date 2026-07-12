@@ -1,0 +1,5 @@
+@common.args
+--historical
+--monthly
+--depth=0
+^assets

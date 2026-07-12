@@ -41,11 +41,13 @@ dev machine has a real journal, see Testing below.
 ## Current pages (all built and committed)
 
 - **`index.html`** — meta-refresh redirect to `2026.html`.
-- **`2026.html`** — switches between two chart **layouts** depending on the
-  `<select id="monthSelect">` dropdown, rather than just filtering one fixed
-  set of charts (see "Year layout vs month layout" below for why). Also has
-  a top summary-cards row (Income/Expenses/Investments/Assets) visible in
-  both layouts, always reflecting the selected month.
+- **`2020.html` … `2026.html`** — one page per year, all built from the same
+  template (see "Adding a new year" below). Each switches between two chart
+  **layouts** depending on the `<select id="monthSelect">` dropdown, rather
+  than just filtering one fixed set of charts (see "Year layout vs month
+  layout" below for why). Also has a top summary-cards row
+  (Income/Expenses/Investments/Assets) visible in both layouts, always
+  reflecting the selected month.
 - **`lastmonth.html`** — always the "month layout": summary-cards row,
   expense-categories bar, expense-categories pie+table, investments
   pie+table. No dropdown (single month, nothing to select).
@@ -53,11 +55,55 @@ dev machine has a real journal, see Testing below.
   year (stacked bar, colored by category), net worth over time (line chart,
   `^assets`+`^liabilities` at depth 0, only meaningful if the journal
   actually tracks asset/liability accounts). Untouched by the layout work
-  below — out of scope.
+  below — out of scope. Its year-by-year charts pick up new years
+  automatically (no `-p` restriction in `datasets/alltime/common.args`) —
+  verified adding 2020–2025 required zero changes here.
 
-Nav is a hand-written `<nav>` block duplicated at the top of every page
-(no shared partial/templating) — currently just 3 links, kept in sync
-manually across files.
+Nav is a hand-written `<nav>` block duplicated at the top of every page (no
+shared partial/templating). Since 2026-07 it's a `<select>` "Yearly
+Reports" dropdown (`onchange="if (this.value) location.href = this.value +
+'.html';"`, listing every year page) plus the existing Last Month/All Time
+links — replaced the earlier one-`<a>`-per-year approach once there were
+enough year pages to make that unwieldy (see "Adding a new year" below).
+On a year page, that year's own `<option>` has `selected` (replacing what
+used to be `<strong>2026</strong>`); on `lastmonth.html`/`alltime.html`,
+a placeholder `<option value="" selected>Yearly Reports</option>` is
+selected instead since neither corresponds to one specific year.
+
+### Adding a new year
+
+Copying `2026.html` and hand-substituting was mechanical enough (title,
+`charts/2026/` → `charts/<year>/`, month-dropdown option values, and moving
+which nav `<option>` has `selected`) that it was done via a one-off Python
+snippet reading `2026.html` as a template, rather than 6× manual file
+edits — **not** a new committed script (stays consistent with "no build
+system": the *output* is the same flat static files a human would have
+typed by hand, the snippet was just a faster way to type them correctly).
+Re-run the same approach for future years: dataset/report files are
+copied byte-for-byte except `common.args`'s `-p <year>` line (verified via
+`grep -n 2026` on every source file first, to confirm no other unexpected
+occurrence would get corrupted by a substitution — this caught that the
+nav's year-option list needed special handling, since a naive global
+"2026 → year" replace would have turned every option in the dropdown into
+the same year).
+1. `datasets/2026/*.args` (all of them except `common.args`) are copied
+   verbatim — they contain no year reference, only `@common.args` + flags.
+2. `datasets/<year>/common.args` = copy of `2026`'s with `-p 2026` → `-p
+   <year>`.
+3. `charts/2026/*.report` copied verbatim (no year reference).
+4. `charts/2026/*.json` (5 files: `incomevsexpenses`, `savings`,
+   `expensecategories`, `expensecategoriespie`, `investments`) copied with
+   a global `2026` → `<year>` substitution (title + `data.url`) — safe
+   because grep confirmed those are the *only* two places "2026" appears in
+   each spec.
+5. `<year>.html`: title substitution, `charts/2026/` → `charts/<year>/`
+   substitution (9 occurrences, all data-fetch URLs), `2026-` → `<year>-`
+   substitution (the 12 month-dropdown `<option>`s), and — separately, NOT
+   via substitution — moving the nav's `selected` attribute from the 2026
+   option to the new year's option (two literal string replacements, since
+   the full 7-option list is otherwise identical on every year page).
+6. Update `lastmonth.html`/`alltime.html`'s nav `<select>` to include the
+   new year in their option list too.
 
 ## Year layout vs month layout
 
@@ -235,16 +281,8 @@ its period-filtering logic (`filterByPeriod()`) with the table-rendering
 
 ## Discussed but NOT built yet
 
-- **2020–2025 (and future 2027+) year pages.** Only `2026` exists so far.
-  To add a year: copy `datasets/2026/` → `datasets/<year>/` and
-  `charts/2026/` → `charts/<year>/`, change `common.args`'s period to
-  `-p <year>`, create `<year>.html` (copy `2026.html`, update titles/data
-  URLs/dropdown month options), and update nav links on every page.
-- **"Yearly Reports" nav dropdown.** Agreed approach (not implemented): a
-  `<select>` that navigates on change (`location.href = ...`), listing all
-  year pages, kept separate from the existing This-Year/Last-Month/All-Time
-  links — avoids the nav bar growing one inline link per year forever.
-  Needs the year pages above to exist first.
+- **2027+ year pages.** `2020`–`2026` all exist now (built 2026-07). Same
+  process as documented in "Adding a new year" above.
 - **Month dropdown on other pages.** Only built for `2026.html`. Not raised
   for `lastmonth.html` (single-month granularity already, and it now has no
   dropdown at all — see "Year layout vs month layout" above) or
@@ -303,7 +341,7 @@ parsing failure) and should be repeated for future changes:
 5. `make clean` before committing — generated CSVs must never be committed
    (`.gitignore` covers `charts/*/*.csv`).
 
-## Vega themes (radio buttons, all 3 pages)
+## Vega themes (radio buttons, every page)
 
 Each page has a `.theme-picker` row of radio buttons (Default, Dark,
 Quartz, Vox, FiveThirtyEight, ggplot2) directly below `<nav>`, using the
@@ -332,12 +370,12 @@ correctly produces a themed Vega spec (`background: '#333'`, themed
 axis/style colors) — confirmed for all 6 options, each with a visibly
 different `background`/`range.category` so they're not silently no-ops.
 
-Chosen theme persists across all 3 pages via `localStorage['chartTheme']`
+Chosen theme persists across every page via `localStorage['chartTheme']`
 (each page reads it on load to set the initial radio `checked` state and
 writes it on change) — without this, switching themes on one page would
 reset back to "Default" on every navigation, which would undermine the
 point of "easily modifiable." **Default theme is `vox`**, not `default` —
-the fallback when `localStorage` is empty is `|| 'vox'` on all 3 pages
+the fallback when `localStorage` is empty is `|| 'vox'` on every page
 (user preference; "Default" is still a selectable radio option, it's just
 not the initial one).
 
@@ -375,4 +413,6 @@ full card/table variable set.
 - Known cosmetic quirk: a year page's monthly charts show $0 bars for
   future months within that year (e.g. Aug–Dec on `2026.html` today) since
   `-p <year>` covers the full calendar year regardless of today's date.
-  Harmless, not fixed.
+  Harmless, not fixed. **Only affects the current year** — `2020.html`
+  through `2025.html` are fully in the past and show real data for all 12
+  months, no gap.

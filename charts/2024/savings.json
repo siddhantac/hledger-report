@@ -1,0 +1,26 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "title": "Net Savings by Month — 2024",
+  "width": "container",
+  "height": 300,
+  "data": { "url": "charts/2024/incomevsexpenses.csv" },
+  "params": [{ "name": "monthSelect", "value": "All" }],
+  "transform": [
+    { "filter": "monthSelect == 'All' || datum.period == monthSelect" },
+    { "pivot": "account", "value": "value", "groupby": ["period"] },
+    { "calculate": "datum.Income - datum.Expenses", "as": "savings" }
+  ],
+  "mark": "bar",
+  "encoding": {
+    "x": { "field": "period", "type": "ordinal", "title": null },
+    "y": { "field": "savings", "type": "quantitative", "title": "Net savings" },
+    "color": {
+      "condition": { "test": "datum.savings >= 0", "value": "#4c78a8" },
+      "value": "#e45756"
+    },
+    "tooltip": [
+      { "field": "period", "type": "ordinal" },
+      { "field": "savings", "type": "quantitative", "format": "$.2f" }
+    ]
+  }
+}
