@@ -117,9 +117,16 @@ All three pages have a row of theme radio buttons (Default, Dark, Quartz,
 Vox, FiveThirtyEight, ggplot2) below the nav bar, using
 [vega-themes](https://github.com/vega/vega-themes). Picking one re-embeds
 every chart on the page with that theme's Vega config and remembers your
-choice (via `localStorage`) across all three pages. Only the charts
-themselves are themed — the surrounding page (nav, cards, tables) keeps its
-own fixed light-mode styling regardless of which theme is selected.
+choice (via `localStorage`) across all three pages. Defaults to **Vox** on
+first visit.
+
+Cards, tables, and the page background also restyle to match, via CSS
+custom properties (`--bg`, `--card-bg`, `--border`, `--muted`, `--accent`,
+etc.) that a small hand-authored palette (`chromePalettes` in each page's
+script) sets on theme change — this is a separate palette from the Vega
+theme itself, loosely matched to it (reusing each theme's own signature
+color for `--accent` where one exists). Nav links and the theme-picker
+labels aren't wired to the palette and keep their default styling.
 
 ## Customizing
 

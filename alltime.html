@@ -7,7 +7,11 @@
     <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.20.2"></script>
     <script src="https://cdn.jsdelivr.net/npm/vega-themes@2.15.0"></script>
     <style>
-      body { max-width: 75%; margin: 0 auto; padding: 0 1.5em 2em; }
+      :root {
+        --bg: #fff;
+        --fg: #222;
+      }
+      body { max-width: 75%; margin: 0 auto; padding: 0 1.5em 2em; background: var(--bg); color: var(--fg); }
       nav { margin-bottom: 1em; font-family: sans-serif; }
       nav a { margin-right: 0.5em; }
       .theme-picker { display: flex; align-items: center; gap: 1em; margin-bottom: 1.5em; font-family: sans-serif; flex-wrap: wrap; }
@@ -50,7 +54,24 @@
         ]);
       }
 
-      let currentTheme = localStorage.getItem('chartTheme') || 'default';
+      const chromePalettes = {
+        default: { bg: '#fff', fg: '#222' },
+        dark: { bg: '#222', fg: '#eee' },
+        quartz: { bg: '#f9f9f9', fg: '#333' },
+        vox: { bg: '#fff', fg: '#222' },
+        fivethirtyeight: { bg: '#f0f0f0', fg: '#3f3f3f' },
+        ggplot2: { bg: '#fff', fg: '#1a1a1a' }
+      };
+
+      function applyChromeTheme(theme) {
+        const p = chromePalettes[theme] || chromePalettes.default;
+        const root = document.documentElement.style;
+        root.setProperty('--bg', p.bg);
+        root.setProperty('--fg', p.fg);
+      }
+
+      let currentTheme = localStorage.getItem('chartTheme') || 'vox';
+      applyChromeTheme(currentTheme);
 
       document.querySelectorAll('input[name="theme"]').forEach(function (radio) {
         radio.checked = (radio.value === currentTheme);
@@ -58,6 +79,7 @@
           if (!e.target.checked) return;
           currentTheme = e.target.value;
           localStorage.setItem('chartTheme', currentTheme);
+          applyChromeTheme(currentTheme);
           embedAllCharts(currentTheme);
         });
       });

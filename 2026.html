@@ -7,8 +7,16 @@
     <script src="https://cdn.jsdelivr.net/npm/vega-embed@6.20.2"></script>
     <script src="https://cdn.jsdelivr.net/npm/vega-themes@2.15.0"></script>
     <style>
+      :root {
+        --bg: #fff;
+        --fg: #222;
+        --card-bg: #fff;
+        --border: #ccc;
+        --muted: #666;
+        --accent: #4c78a8;
+      }
       * { box-sizing: border-box; }
-      body { max-width: 75%; margin: 0 auto; padding: 0 1.5em 2em; }
+      body { max-width: 75%; margin: 0 auto; padding: 0 1.5em 2em; background: var(--bg); color: var(--fg); }
       nav { margin-bottom: 1em; font-family: sans-serif; }
       nav a { margin-right: 0.5em; }
       .theme-picker { display: flex; align-items: center; gap: 1em; margin-bottom: 1.5em; font-family: sans-serif; flex-wrap: wrap; }
@@ -17,13 +25,15 @@
       #monthSelect { margin-bottom: 1.5em; font-family: sans-serif; }
       .chart-row { display: flex; gap: 2em; margin-bottom: 2em; align-items: flex-start; }
       .chart-row .chart { flex: 1; min-width: 0; margin-bottom: 0; }
-      .chart-row table { flex: 1; border-collapse: collapse; font-family: sans-serif; }
-      .chart-row table th, .chart-row table td { border: 1px solid #ccc; padding: 4px 10px; text-align: right; }
+      .chart-row table { flex: 1; border-collapse: collapse; font-family: sans-serif; background: var(--card-bg); }
+      .chart-row table th, .chart-row table td { border: 1px solid var(--border); padding: 4px 10px; text-align: right; }
       .chart-row table th:first-child, .chart-row table td:first-child { text-align: left; }
+      .chart-row table th { color: var(--muted); font-weight: 600; }
+      .chart-row table td:last-child { color: var(--accent); font-weight: 600; }
       .cards-row { display: flex; gap: 1em; margin-bottom: 2em; font-family: sans-serif; }
-      .card { flex: 1; border: 1px solid #ccc; border-radius: 8px; padding: 1em; text-align: center; }
-      .card-label { font-size: 0.85em; color: #666; margin-bottom: 0.3em; }
-      .card-value { font-size: 1.6em; font-weight: bold; }
+      .card { flex: 1; background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 1em; text-align: center; }
+      .card-label { font-size: 0.85em; color: var(--muted); margin-bottom: 0.3em; }
+      .card-value { font-size: 1.6em; font-weight: bold; color: var(--accent); }
     </style>
   </head>
   <body>
@@ -186,6 +196,26 @@
         return theme === 'default' ? {} : { config: vegaThemes[theme] };
       }
 
+      const chromePalettes = {
+        default: { bg: '#fff', fg: '#222', cardBg: '#fff', border: '#ccc', muted: '#666', accent: '#4c78a8' },
+        dark: { bg: '#222', fg: '#eee', cardBg: '#333', border: '#555', muted: '#aaa', accent: '#5c9aeb' },
+        quartz: { bg: '#f9f9f9', fg: '#333', cardBg: '#fff', border: '#e0d3d8', muted: '#8a6b76', accent: '#ab5787' },
+        vox: { bg: '#fff', fg: '#222', cardBg: '#fff', border: '#cddbe1', muted: '#5b7480', accent: '#3e5c69' },
+        fivethirtyeight: { bg: '#f0f0f0', fg: '#3f3f3f', cardBg: '#fff', border: '#d5d5d5', muted: '#8b8b8b', accent: '#30a2da' },
+        ggplot2: { bg: '#fff', fg: '#1a1a1a', cardBg: '#f2f2f2', border: '#cccccc', muted: '#7f7f7f', accent: '#333333' }
+      };
+
+      function applyChromeTheme(theme) {
+        const p = chromePalettes[theme] || chromePalettes.default;
+        const root = document.documentElement.style;
+        root.setProperty('--bg', p.bg);
+        root.setProperty('--fg', p.fg);
+        root.setProperty('--card-bg', p.cardBg);
+        root.setProperty('--border', p.border);
+        root.setProperty('--muted', p.muted);
+        root.setProperty('--accent', p.accent);
+      }
+
       function embedAllCharts(theme) {
         const opts = themeConfig(theme);
         return Promise.all([
@@ -201,7 +231,8 @@
 
       let currentViews = [];
       let currentMonth = 'All';
-      let currentTheme = localStorage.getItem('chartTheme') || 'default';
+      let currentTheme = localStorage.getItem('chartTheme') || 'vox';
+      applyChromeTheme(currentTheme);
 
       document.querySelectorAll('input[name="theme"]').forEach(function (radio) {
         radio.checked = (radio.value === currentTheme);
@@ -209,6 +240,7 @@
           if (!e.target.checked) return;
           currentTheme = e.target.value;
           localStorage.setItem('chartTheme', currentTheme);
+          applyChromeTheme(currentTheme);
           embedAllCharts(currentTheme).then(function (views) {
             currentViews = views;
             currentViews.forEach(function (view) {

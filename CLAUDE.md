@@ -259,10 +259,11 @@ its period-filtering logic (`filterByPeriod()`) with the table-rendering
 - **Shared nav partial / templating.** Flagged as a future scaling concern
   once there are many year pages (hand-editing nav in N files per change),
   but explicitly deferred — "hold off until it's actually annoying."
-- **Page-chrome dark mode matching the chart theme.** Vega themes only
-  theme the charts themselves (see "Vega themes" above); nav/cards/tables
-  stay fixed light-mode CSS regardless of which radio is selected. Floated
-  as a possible follow-up, not requested/built.
+- **Nav/dropdown/theme-picker text color not wired to `--fg`.** Cards,
+  tables, and page background all follow the selected theme (see "Vega
+  themes" above); nav links, the month dropdown, and the theme-picker
+  labels still rely on browser-default colors, which mostly read fine but
+  weren't explicitly matched to the palette. Minor, not raised by the user.
 
 ## Testing / verification approach (reuse this next session)
 
@@ -335,14 +336,31 @@ Chosen theme persists across all 3 pages via `localStorage['chartTheme']`
 (each page reads it on load to set the initial radio `checked` state and
 writes it on change) — without this, switching themes on one page would
 reset back to "Default" on every navigation, which would undermine the
-point of "easily modifiable."
+point of "easily modifiable." **Default theme is `vox`**, not `default` —
+the fallback when `localStorage` is empty is `|| 'vox'` on all 3 pages
+(user preference; "Default" is still a selectable radio option, it's just
+not the initial one).
 
-Only the Vega-rendered charts are themed. The surrounding page chrome (nav,
-cards row, tables, dropdown) is separate hand-written CSS and does **not**
-change with the theme — e.g. picking "Dark" gives dark chart backgrounds
-inside an otherwise-white page. Matching the page chrome to the chart theme
-(dark-mode CSS for nav/cards/tables) was floated as a possible next step
-but not requested — only the chart-theming + radio buttons were asked for.
+### Chrome (cards/tables/page background) matches the selected theme
+
+The `.card`/`.chart-row table` CSS uses custom properties (`--bg`, `--fg`,
+`--card-bg`, `--border`, `--muted`, `--accent`) instead of hardcoded colors,
+declared with light-mode defaults at `:root` and overridden at runtime by
+`applyChromeTheme(theme)` (called on load and again inside the theme
+radio's `change` handler, alongside `embedAllCharts`). This is a **second,
+separate** palette from the Vega chart theme — `chromePalettes`, a plain JS
+object keyed by the same 6 theme names, hand-authored per theme rather than
+mechanically derived from the `vegaThemes` objects, because the latter
+don't reliably expose something usable as chrome colors for every theme
+(`dark`/`ggplot2` have no `range.category`; `ggplot2`'s own `background` is
+unset). Where a theme's `vegaThemes` object *does* have a clear signature
+color, the chrome palette reuses it for `--accent` for visual consistency
+(`quartz` → `#ab5787`, `vox` → `#3e5c69`, `fivethirtyeight` → `#30a2da`,
+both pulled from that theme's own `range.category[0]`); `dark`/`ggplot2`
+accents were chosen by hand since their vega-themes objects don't define an
+equivalent. `alltime.html` has no cards/tables, so it only gets `--bg`/
+`--fg` (page background + text color) for cross-page consistency, not the
+full card/table variable set.
 
 ## Misc
 
